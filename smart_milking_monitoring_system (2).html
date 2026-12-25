@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Milking Monitoring System (SMMS) - Creamy Milk Edition</title>
+    
+    <!-- Google Fonts: Prompt & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Tailwind CSS CDN with Custom Creamy Milk Palette -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        milk: {
+                            50: '#FFFDF9',
+                            100: '#FAF5EE',
+                            200: '#F5EFE6',
+                            300: '#E8DFD1',
+                            400: '#D8C4B6',
+                            500: '#A69080',
+                            600: '#8C7462',
+                            700: '#685446',
+                            800: '#4A3E3D',
+                            900: '#2C221E',
+                            950: '#1D1613'
+                        },
+                        farm: {
+                            green: '#3A7D44',
+                            lightgreen: '#E8F5E9',
+                            amber: '#D97706',
+                            red: '#DC2626',
+                            cream: '#FFFDF7',
+                            gold: '#C59B27'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Custom CSS Styles -->
+    <style>
+        body {
+            font-family: 'Prompt', 'Inter', sans-serif;
+            background-color: #FAF5EE;
+            color: #2C221E;
+            font-size: 16px;
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #F5EFE6; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #D8C4B6; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #A69080; }
+        .pulse-red { animation: pulseRed 1.2s infinite; }
+        @keyframes pulseRed {
+            0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.75); }
+            70% { box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+        }
+        .tab-btn.active {
+            color: #2C221E;
+            border-bottom-color: #685446;
+            background-color: #FFFDF9;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen overflow-x-hidden">
+
+<!-- Header Bar -->
+<header class="bg-milk-900 text-milk-100 sticky top-0 z-50 shadow-md border-b border-milk-700">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-2">
+        <div class="flex items-center space-x-3">
+            <div class="bg-milk-200 text-milk-900 p-2.5 rounded-xl flex items-center justify-center shadow shrink-0">
+                <i class="fa-solid fa-cow text-2xl sm:text-3xl"></i>
+            </div>
+            <div>
+                <div class="flex items-center space-x-2">
+                    <span class="font-bold text-lg sm:text-xl tracking-wide text-milk-50">SMMS Dashboard</span>
+                    <span id="headerCowCountBadge" class="text-xs bg-farm-green/30 text-emerald-200 px-2.5 py-0.5 rounded-full border border-emerald-400/30 font-bold hidden sm:inline-block">
+                        100 ตัว
+                    </span>
+                </div>
+                <p class="text-xs sm:text-sm text-milk-300 hidden sm:block">ระบบเฝ้าระวังเต้านมอักเสบ & ตัดการรีดนมอัตโนมัติ</p>
+            </div>
+        </div>
+
+        <!-- Quick Action Buttons -->
+        <div class="flex items-center space-x-2">
+            <button onclick="openAddCowModal()" class="flex items-center space-x-1.5 text-sm bg-farm-green hover:bg-emerald-700 text-white font-bold px-3.5 py-2.5 rounded-xl transition-colors shadow-md">
+                <i class="fa-solid fa-plus-circle"></i>
+                <span class="hidden sm:inline">เพิ่มวัวใหม่</span>
+            </button>
+
+            <button onclick="openCalibrateModal()" class="flex items-center space-x-1.5 text-sm bg-milk-700 hover:bg-milk-600 text-white font-semibold px-3.5 py-2.5 rounded-xl transition-colors shadow" title="ตั้งค่า Baseline รายตัว">
+                <i class="fa-solid fa-sliders"></i>
+                <span class="hidden md:inline">ตั้งค่าเกณฑ์</span>
+            </button>
+
+            <button onclick="openDatabaseModal()" class="flex items-center space-x-1.5 text-sm bg-milk-800 hover:bg-milk-700 text-milk-100 px-3 py-2.5 rounded-xl border border-milk-600 transition-colors shadow" title="ดูสถานะความจุฐานข้อมูล">
+                <i class="fa-solid fa-database text-farm-gold"></i>
+            </button>
+        </div>
+    </div>
+</header>
+
+<!-- Main Tab Navigation Bar -->
+<nav class="bg-milk-200 border-b border-milk-300 sticky top-20 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex space-x-2 sm:space-x-6 overflow-x-auto custom-scrollbar text-sm sm:text-base font-semibold">
+            <!-- Tab 1: Herd Overview + Individual Profile -->
+            <button onclick="switchTab('overview')" id="tabBtn-overview" class="tab-btn active py-4 px-4 border-b-4 border-transparent text-milk-800 hover:text-milk-900 whitespace-nowrap flex items-center space-x-2 transition-all">
+                <i class="fa-solid fa-cow text-lg text-milk-700"></i>
+                <span>1. ฝูงวัว & โปรไฟล์รายตัว</span>
+                <span class="bg-rose-100 text-rose-800 font-bold px-2.5 py-0.5 rounded-full text-xs border border-rose-200" id="alertBadgeCount">5 เตือน</span>
+            </button>
+
+            <!-- Tab 2: Live Milking Station (3 Charts + Auto-Cutoff) -->
+            <button onclick="switchTab('live')" id="tabBtn-live" class="tab-btn py-4 px-4 border-b-4 border-transparent text-milk-800 hover:text-milk-900 whitespace-nowrap flex items-center space-x-2 transition-all">
+                <i class="fa-solid fa-walkie-talkie text-lg text-farm-green"></i>
+                <span>2. จุดรีดนมเรียลไทม์ (3 กราฟ)</span>
+                <span class="w-3 h-3 rounded-full bg-farm-green animate-pulse"></span>
+            </button>
+
+            <!-- Tab 3: AI Health Analysis -->
+            <button onclick="switchTab('ai')" id="tabBtn-ai" class="tab-btn py-4 px-4 border-b-4 border-transparent text-milk-800 hover:text-milk-900 whitespace-nowrap flex items-center space-x-2 transition-all">
+                <i class="fa-solid fa-brain text-lg text-milk-700"></i>
+                <span>3. วิเคราะห์สุขภาพ AI</span>
+            </button>
+        </div>
+    </div>
+</nav>
+
+<!-- Main Container -->
+<main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ================= TAB 1: HERD PHOTO GRID + FULL-VIEW COW PROFILE ================= -->
+    <div id="tabContent-overview" class="space-y-6">
+
+        <!-- Traffic-Light Summary Stats Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-milk-50 p-5 rounded-2xl shadow-sm border border-milk-300 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-bold text-milk-600">จำนวนวัวทั้งหมด</p>
+                    <h3 class="text-3xl font-extrabold text-milk-900 mt-1" id="statTotalCows">100 <span class="text-base font-medium text-milk-600">ตัว</span></h3>
+                    <p class="text-sm text-farm-green mt-1 font-semibold">พร้อมเพิ่มได้ไม่จำกัด</p>
+                </div>
+                <div class="w-14 h-14 bg-milk-200 text-milk-800 rounded-2xl flex items-center justify-center text-2xl">
+                    <i class="fa-solid fa-cow"></i>
+                </div>
+            </div>
+
+            <div class="bg-milk-50 p-5 rounded-2xl shadow-sm border border-milk-300 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-bold text-milk-600">🟢 สุขภาพปกติ (รีดได้)</p>
+                    <h3 class="text-3xl font-extrabold text-farm-green mt-1" id="statNormalCount">95 <span class="text-base font-medium text-milk-600">ตัว</span></h3>
+                    <p class="text-sm text-milk-600 mt-1 font-medium">ค่าอยู่ในเกณฑ์มาตรฐาน</p>
+                </div>
+                <div class="w-14 h-14 bg-emerald-100 text-farm-green rounded-2xl flex items-center justify-center text-2xl">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+            </div>
+
+            <div class="bg-milk-50 p-5 rounded-2xl shadow-sm border-2 border-rose-300 flex items-center justify-between cursor-pointer hover:bg-rose-50 transition-colors" onclick="setGridFilter('alert')">
+                <div>
+                    <p class="text-sm font-bold text-rose-700">🔴 เฝ้าระวัง / แยกวัว</p>
+                    <h3 class="text-3xl font-extrabold text-rose-600 mt-1" id="statRiskCount">5 <span class="text-base font-medium text-rose-500">ตัว</span></h3>
+                    <p class="text-sm text-rose-600 mt-1 font-bold">กดดูรายการเสี่ยง</p>
+                </div>
+                <div class="w-14 h-14 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center text-2xl pulse-red">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+            </div>
+
+            <div class="bg-milk-50 p-5 rounded-2xl shadow-sm border border-milk-300 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-bold text-milk-600">ปริมาณน้ำนมรวมวันนี้</p>
+                    <h3 class="text-3xl font-extrabold text-milk-900 mt-1" id="statTotalMilk">1,636 <span class="text-base font-medium text-milk-600">กก.</span></h3>
+                    <p class="text-sm text-milk-700 mt-1 font-medium">เฉลี่ย ~16.4 กก./ตัว</p>
+                </div>
+                <div class="w-14 h-14 bg-amber-100 text-amber-800 rounded-2xl flex items-center justify-center text-2xl">
+                    <i class="fa-solid fa-glass-water"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW A: COW PHOTO GRID (Hidden when a cow card is clicked) -->
+        <div id="cowGridSection" class="bg-milk-50 rounded-2xl shadow-sm border border-milk-300 p-5 space-y-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-milk-200 pb-4">
+                <div>
+                    <h3 class="font-bold text-milk-900 text-xl flex items-center space-x-2">
+                        <i class="fa-solid fa-border-all text-milk-700"></i>
+                        <span>เลือกแม่วัวเพื่อดูโปรไฟล์และกราฟ</span>
+                    </h3>
+                    <p class="text-sm text-milk-600 mt-0.5">กดที่รูปภาพวัวตัวใดก็ได้ หน้านี้จะเปลี่ยนเป็นโปรไฟล์และกราฟของวัวตัวนั้นทันที</p>
+                </div>
+
+                <!-- Filter Chips & Search -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="flex bg-milk-200 p-1 rounded-xl text-sm font-bold space-x-1 border border-milk-300">
+                        <button onclick="setGridFilter('all')" id="filterBtn-all" class="px-3.5 py-2 rounded-lg bg-milk-800 text-white shadow-sm">ทั้งหมด</button>
+                        <button onclick="setGridFilter('alert')" id="filterBtn-alert" class="px-3.5 py-2 rounded-lg hover:bg-white text-rose-700">🔴 เฝ้าระวัง (<span id="filterAlertCount">5</span>)</button>
+                        <button onclick="setGridFilter('normal')" id="filterBtn-normal" class="px-3.5 py-2 rounded-lg hover:bg-white text-emerald-800">🟢 ปกติ</button>
+                    </div>
+
+                    <input type="text" id="searchCow" onkeyup="filterCowGrid()" placeholder="ค้นหา #104 หรือ ชื่อ..." class="text-sm px-4 py-2.5 rounded-xl border border-milk-300 bg-white focus:outline-none focus:border-milk-600 w-48 sm:w-56 font-medium">
+                </div>
+            </div>
+
+            <!-- Dynamic Cow Cards Grid -->
+            <div id="cowGridContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                <!-- Populated via JS -->
+            </div>
+
+            <!-- Pagination Bar -->
+            <div class="pt-4 flex flex-col sm:flex-row items-center justify-between text-sm text-milk-800 gap-3 border-t border-milk-200">
+                <div class="font-medium">
+                    แสดงลำดับที่ <span id="pageStartNum" class="font-bold">1</span> - <span id="pageEndNum" class="font-bold">12</span> จากทั้งหมด <span id="pageTotalNum" class="font-bold">100</span> ตัว
+                </div>
+                <div class="flex items-center flex-wrap gap-1.5" id="paginationButtons"></div>
+            </div>
+        </div>
+
+        <!-- VIEW B: INDIVIDUAL COW PROFILE & GRAPH (Shown when a cow card is clicked) -->
+        <div id="cowInspectorPanel" class="hidden bg-milk-50 rounded-2xl shadow-md border-2 border-milk-600 p-6 space-y-6">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-milk-200 pb-5">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                    <button onclick="backToCowGrid()" class="self-start px-4 py-2.5 bg-milk-200 hover:bg-milk-300 text-milk-900 rounded-xl font-bold text-sm flex items-center space-x-2 border border-milk-300 transition-colors shadow-sm shrink-0">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        <span>กลับไปหน้ารวมฝูงวัว</span>
+                    </button>
+
+                    <div class="flex items-center space-x-4">
+                        <img id="selectedCowImage" src="https://placehold.co/120x120/F5EFE6/4A3E3D?text=Cow" alt="Selected Cow" class="w-20 h-20 rounded-2xl object-cover border-2 border-milk-400 shadow-md">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 class="font-extrabold text-milk-900 text-2xl" id="selectedCowName">#104 - แม่พิกุล</h2>
+                                <span class="px-3 py-1 rounded-full text-sm font-bold bg-rose-100 text-rose-700 border border-rose-300" id="selectedCowBadge">🔴 เฝ้าระวัง</span>
+                            </div>
+                            <p class="text-sm text-milk-600 mt-1" id="selectedCowMeta">RFID: RF-88104 | โฮลสไตน์ฟรีเชียน | อายุ 4.5 ปี</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="goToLiveWithCow(selectedCowId)" class="px-4 py-2.5 bg-farm-green hover:bg-emerald-700 text-white rounded-xl font-bold text-sm flex items-center space-x-2 shadow">
+                        <i class="fa-solid fa-walkie-talkie"></i>
+                        <span>ไปรีดนมตัวนี้</span>
+                    </button>
+                    <button onclick="openCowCalibrate(selectedCowId)" class="px-4 py-2.5 bg-milk-800 hover:bg-milk-900 text-white rounded-xl font-bold text-sm flex items-center space-x-2 shadow">
+                        <i class="fa-solid fa-sliders"></i>
+                        <span>ปรับเกณฑ์</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Date Range Selector -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h4 class="text-base font-bold text-milk-900">
+                    <i class="fa-solid fa-chart-area text-milk-700 mr-1.5"></i> กราฟแนวโน้มค่า EC ย้อนหลังเทียบกับเกณฑ์ปกติ
+                </h4>
+                <div class="bg-milk-200 p-1 rounded-xl border border-milk-300 flex space-x-1 text-sm font-bold">
+                    <button onclick="setHistoryRange('7d')" id="rangeBtn-7d" class="px-3.5 py-1.5 rounded-lg bg-white text-milk-900 shadow-sm">7 วัน</button>
+                    <button onclick="setHistoryRange('30d')" id="rangeBtn-30d" class="px-3.5 py-1.5 rounded-lg hover:bg-white text-milk-700">30 วัน</button>
+                    <button onclick="setHistoryRange('90d')" id="rangeBtn-90d" class="px-3.5 py-1.5 rounded-lg hover:bg-white text-milk-700">90 วัน</button>
+                    <button onclick="setHistoryRange('365d')" id="rangeBtn-365d" class="px-3.5 py-1.5 rounded-lg hover:bg-white text-milk-700">1 ปี</button>
+                </div>
+            </div>
+
+            <!-- Historical Graph -->
+            <div class="bg-white p-4 rounded-2xl border border-milk-300 shadow-sm">
+                <div class="h-80 w-full">
+                    <canvas id="cowHistoryChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Simple Metrics Grid -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="p-4 bg-white rounded-2xl border border-milk-300 shadow-sm">
+                    <span class="text-sm text-milk-600 block font-semibold">ค่า EC ปกติ (Baseline)</span>
+                    <span class="font-mono font-extrabold text-milk-900 text-xl mt-1 block" id="selectedCowBaselineEC">5.15 mS/cm</span>
+                </div>
+                <div class="p-4 bg-white rounded-2xl border border-milk-300 shadow-sm">
+                    <span class="text-sm text-milk-600 block font-semibold">pH / อุณหภูมิ</span>
+                    <span class="font-mono font-extrabold text-milk-900 text-xl mt-1 block" id="selectedCowPHTemp">6.82 / 39.2°C</span>
+                </div>
+                <div class="p-4 bg-white rounded-2xl border border-milk-300 shadow-sm">
+                    <span class="text-sm text-milk-600 block font-semibold">ผลตรวจ CMT อ้างอิง</span>
+                    <span class="font-bold text-rose-600 text-xl mt-1 block" id="cowCMT">Trace (+)</span>
+                </div>
+                <div class="p-4 bg-white rounded-2xl border border-milk-300 shadow-sm">
+                    <span class="text-sm text-milk-600 block font-semibold">ปริมาณน้ำนมล่าสุด</span>
+                    <span class="font-bold text-milk-900 text-xl mt-1 block" id="cowAvgYield">13.8 กก.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Alert Log Stream -->
+        <div class="bg-milk-50 rounded-2xl shadow-sm border border-milk-300 p-5">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="font-bold text-milk-900 text-lg flex items-center space-x-2">
+                    <i class="fa-solid fa-bell text-rose-600"></i>
+                    <span>รายการวัวที่ต้องเฝ้าระวัง / แยกเต้า</span>
+                </h3>
+                <button onclick="exportDataCSV()" class="text-sm bg-milk-200 hover:bg-milk-300 text-milk-900 px-3.5 py-1.5 rounded-xl font-bold border border-milk-300">
+                    <i class="fa-solid fa-download mr-1"></i>ส่งออก CSV
+                </button>
+            </div>
+            <div class="space-y-2.5 max-h-56 overflow-y-auto custom-scrollbar" id="alertLogList"></div>
+        </div>
+
+    </div>
+
+    <!-- ================= TAB 2: LIVE MILKING STATION (3 GRAPHS + AUTO-CUTOFF) ================= -->
+    <div id="tabContent-live" class="space-y-6 hidden">
+        
+        <div class="bg-milk-50 p-5 rounded-2xl border border-milk-300 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="p-3 bg-emerald-100 text-farm-green rounded-xl text-2xl"><i class="fa-solid fa-shield-halved"></i></div>
+                <div>
+                    <h2 class="font-bold text-milk-900 text-lg">สถานีรีดนมเรียลไทม์ + ระบบตัดการรีดนมอัตโนมัติ</h2>
+                    <p class="text-sm text-milk-700">แสดงกราฟสด 3 ค่า (EC, pH, Temp) หากค่า EC สูงเกิน +1.5 SD ระบบจะสั่งหยุดปั๊มและตัดน้ำนมทิ้งทันที</p>
+                </div>
+            </div>
+            <span class="text-sm bg-emerald-50 text-emerald-900 px-4 py-2 rounded-xl border border-emerald-200 font-bold shrink-0">
+                รีดแล้ว: <span id="queueMilkedCount">82</span> / <span id="queueTotalCount">100</span> ตัว
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left Panel: Controls & Gauges -->
+            <div class="lg:col-span-5 bg-milk-50 rounded-2xl shadow-sm border border-milk-300 overflow-hidden flex flex-col">
+                <div class="bg-milk-900 text-milk-100 px-5 py-4 flex justify-between items-center">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="w-3.5 h-3.5 rounded-full bg-farm-green animate-ping"></span>
+                        <h3 class="font-bold text-base">รถเข็นรีดนม (Live Trolley)</h3>
+                    </div>
+                    <span class="text-base font-mono bg-milk-800 text-amber-300 px-3 py-1 rounded-lg font-bold" id="liveTimer">00:00</span>
+                </div>
+
+                <div class="p-5 space-y-4">
+                    <!-- Cow Selector & Start Button -->
+                    <div class="bg-white p-4 rounded-xl border border-milk-300 space-y-3">
+                        <div class="flex items-center space-x-3">
+                            <button onclick="scanRfidCollar()" class="bg-milk-800 hover:bg-milk-900 text-white p-3 rounded-xl text-xl shrink-0" title="สแกน RFID ปลอกคอ">
+                                <i class="fa-solid fa-wifi rotate-90 text-amber-300"></i>
+                            </button>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center space-x-2">
+                                    <span class="text-xs font-bold text-milk-600">ปลอกคอ RFID:</span>
+                                    <span id="rfidTagBadge" class="bg-milk-200 text-milk-900 font-mono text-xs font-bold px-2 py-0.5 rounded">RF-88104</span>
+                                </div>
+                                <select id="cowSelect" onchange="onLiveCowSelect(this.value)" class="font-bold text-milk-900 bg-transparent focus:outline-none cursor-pointer text-lg w-full mt-0.5 truncate"></select>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 bg-milk-100 p-3 rounded-xl border border-milk-200">
+                            <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-milk-300 shrink-0 bg-white">
+                                <img id="cowLiveImage" src="https://placehold.co/100x100/F5EFE6/4A3E3D?text=Cow" alt="Cow" class="w-full h-full object-cover">
+                                <div id="milkingCupOverlay" class="absolute inset-0 bg-milk-900/75 flex flex-col items-center justify-center text-white text-xs font-bold hidden">
+                                    <i class="fa-solid fa-gears fa-spin text-xl text-emerald-300 mb-1"></i>
+                                    <span>กำลังรีด</span>
+                                </div>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="font-bold text-milk-900 text-base" id="liveCowNameDisplay">#104 - แม่พิกุล</h4>
+                                <p class="text-xs text-milk-600" id="liveCowBaselineECVal">Baseline EC: 5.15 mS/cm</p>
+                                <p class="text-xs text-farm-green font-bold" id="liveCowBaselineYieldVal">เป้าหมาย: 16.5 กก.</p>
+                            </div>
+                        </div>
+
+                        <button id="btnStartMilking" onclick="toggleMilkingSimulation()" class="w-full bg-farm-green hover:bg-emerald-700 text-white font-bold py-3.5 rounded-xl text-lg shadow-md transition-all flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-play"></i>
+                            <span>เริ่มรีดนม</span>
+                        </button>
+                    </div>
+
+                    <!-- Big Gauges -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="p-4 bg-white rounded-xl border border-milk-300 shadow-sm">
+                            <span class="text-xs font-bold text-milk-600 block">ค่า EC (นำไฟฟ้า)</span>
+                            <div class="flex items-baseline justify-between mt-1">
+                                <span class="text-3xl font-extrabold text-milk-900 font-mono" id="liveEC">5.15</span>
+                                <span class="text-xs text-milk-500 font-bold">mS</span>
+                            </div>
+                            <span id="diffEC" class="text-sm font-bold text-farm-green block mt-1">±0.0 SD</span>
+                        </div>
+
+                        <div class="p-4 bg-white rounded-xl border border-milk-300 shadow-sm">
+                            <span class="text-xs font-bold text-milk-600 block">น้ำหนักนม</span>
+                            <div class="flex items-baseline justify-between mt-1">
+                                <span class="text-3xl font-extrabold text-milk-900 font-mono" id="liveYield">0.00</span>
+                                <span class="text-xs text-milk-500 font-bold">กก.</span>
+                            </div>
+                            <span class="text-xs text-milk-600 block mt-1" id="targetYieldText">เป้า 16.5 กก.</span>
+                        </div>
+
+                        <div class="p-4 bg-white rounded-xl border border-milk-300 shadow-sm">
+                            <span class="text-xs font-bold text-milk-600 block">ค่า pH (กรด-ด่าง)</span>
+                            <div class="flex items-baseline justify-between mt-1">
+                                <span class="text-3xl font-extrabold text-milk-900 font-mono" id="livePH">6.65</span>
+                                <span class="text-xs text-milk-500 font-bold">pH</span>
+                            </div>
+                            <span class="text-xs text-milk-600 block mt-1">ปกติ 6.5 - 6.8</span>
+                        </div>
+
+                        <div class="p-4 bg-white rounded-xl border border-milk-300 shadow-sm">
+                            <span class="text-xs font-bold text-milk-600 block">อุณหภูมิน้ำนม</span>
+                            <div class="flex items-baseline justify-between mt-1">
+                                <span class="text-3xl font-extrabold text-milk-900 font-mono" id="liveTemp">38.4</span>
+                                <span class="text-xs text-milk-500 font-bold">°C</span>
+                            </div>
+                            <span class="text-xs text-milk-600 block mt-1">ปกติ 38.0 - 39.0</span>
+                        </div>
+                    </div>
+
+                    <!-- Safety Status Alert Box -->
+                    <div id="trolleyAlertBox" class="p-4 bg-emerald-50 text-emerald-900 rounded-xl border border-emerald-200 flex items-center justify-between gap-2 transition-all">
+                        <div class="flex items-center space-x-2.5">
+                            <span class="w-3.5 h-3.5 rounded-full bg-farm-green shrink-0" id="trolleyLight"></span>
+                            <span class="font-bold text-sm" id="trolleyStatusText">สถานะปกติ: พร้อมเริ่มรีดนม</span>
+                        </div>
+                        <button id="btnNextCowQueue" onclick="advanceToNextCow()" class="hidden text-sm text-white bg-milk-800 hover:bg-milk-900 px-3.5 py-2 rounded-xl font-bold shrink-0">
+                            ถัดไป <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: 3 Realtime Line Charts (EC, pH, Temp) -->
+            <div class="lg:col-span-7 space-y-4">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-milk-300">
+                    <div class="flex justify-between items-center mb-2">
+                        <h4 class="text-base font-bold text-milk-900"><i class="fa-solid fa-bolt text-amber-600 mr-1.5"></i>1. กราฟค่าการนำไฟฟ้า (EC)</h4>
+                        <span class="text-sm bg-amber-100 text-amber-900 px-3 py-1 rounded-full font-mono font-bold" id="ecChartLiveVal">5.15 mS/cm</span>
+                    </div>
+                    <div class="h-40 w-full"><canvas id="realtimeECChart"></canvas></div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-milk-300">
+                    <div class="flex justify-between items-center mb-2">
+                        <h4 class="text-base font-bold text-milk-900"><i class="fa-solid fa-vial text-purple-600 mr-1.5"></i>2. กราฟค่ากรด-ด่าง (pH)</h4>
+                        <span class="text-sm bg-purple-100 text-purple-900 px-3 py-1 rounded-full font-mono font-bold" id="phChartLiveVal">6.65 pH</span>
+                    </div>
+                    <div class="h-40 w-full"><canvas id="realtimePHChart"></canvas></div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-milk-300">
+                    <div class="flex justify-between items-center mb-2">
+                        <h4 class="text-base font-bold text-milk-900"><i class="fa-solid fa-temperature-half text-rose-600 mr-1.5"></i>3. กราฟอุณหภูมิน้ำนม (Temp)</h4>
+                        <span class="text-sm bg-rose-100 text-rose-900 px-3 py-1 rounded-full font-mono font-bold" id="tempChartLiveVal">38.4 °C</span>
+                    </div>
+                    <div class="h-40 w-full"><canvas id="realtimeTempChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= TAB 3: AI HEALTH ANALYSIS ================= -->
+    <div id="tabContent-ai" class="space-y-6 hidden">
+        <div class="bg-milk-900 text-milk-100 rounded-2xl shadow-md p-6 border border-milk-700 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-milk-700 pb-4">
+                <div class="flex items-center space-x-3">
+                    <div class="p-3 bg-milk-800 rounded-xl border border-milk-600 text-amber-300 text-2xl">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-xl text-milk-50">วิเคราะห์สุขภาพฝูงวัวด้วย Gemini AI</h3>
+                        <p class="text-sm text-milk-300">สรุปความเสี่ยงเต้านมอักเสบและแนวโน้มย้อนหลัง 1 ปี</p>
+                    </div>
+                </div>
+                <span class="text-xs bg-milk-800 text-milk-200 px-3 py-1 rounded-full border border-milk-600 font-mono">Gemini 3 Flash</span>
+            </div>
+
+            <button onclick="runGeminiAnalysis()" id="btnGemini" class="w-full bg-farm-green hover:bg-emerald-700 text-white font-bold py-4 px-6 rounded-xl text-base shadow-md transition-all flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-brain"></i>
+                <span>เริ่มวิเคราะห์สุขภาพฝูงวัวทั้งหมด</span>
+            </button>
+
+            <div id="geminiOutput" class="p-5 bg-milk-950/90 rounded-xl border border-milk-800 text-base text-milk-200 min-h-[180px] leading-relaxed">
+                <span class="text-milk-400 italic"><i class="fa-solid fa-circle-info mr-1.5"></i> กดปุ่มด้านบนเพื่อเริ่มการวิเคราะห์สุขภาพฝูงวัว...</span>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<!-- MODAL 1: ADD NEW COW -->
+<div id="addCowModal" class="fixed inset-0 bg-milk-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-5 border border-milk-300">
+        <div class="flex justify-between items-center border-b border-milk-200 pb-3">
+            <h3 class="font-bold text-milk-900 text-lg"><i class="fa-solid fa-plus-circle text-farm-green mr-2"></i>เพิ่มแม่วัวตัวใหม่เข้าฝูง</h3>
+            <button onclick="closeAddCowModal()" class="text-milk-400 hover:text-milk-700 text-xl"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <form id="addCowForm" onsubmit="saveNewCow(event)" class="space-y-4 text-sm">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="font-bold text-milk-800 block mb-1">รหัสวัว (Cow ID)</label>
+                    <input type="text" id="newCowId" required placeholder="เช่น 201" class="w-full px-3 py-2.5 rounded-xl border border-milk-300 bg-milk-50 font-bold">
+                </div>
+                <div>
+                    <label class="font-bold text-milk-800 block mb-1">RFID ปลอกคอ</label>
+                    <input type="text" id="newCowRfid" required placeholder="เช่น RF-88201" class="w-full px-3 py-2.5 rounded-xl border border-milk-300 bg-milk-50 font-mono">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="font-bold text-milk-800 block mb-1">ชื่อแม่วัว</label>
+                    <input type="text" id="newCowName" required placeholder="เช่น แม่สายทอง" class="w-full px-3 py-2.5 rounded-xl border border-milk-300 bg-milk-50 font-bold">
+                </div>
+                <div>
+                    <label class="font-bold text-milk-800 block mb-1">สายพันธุ์ / อายุ</label>
+                    <input type="text" id="newCowBreed" value="โฮลสไตน์ฟรีเชียน" class="w-full px-3 py-2.5 rounded-xl border border-milk-300 bg-milk-50">
+                </div>
+            </div>
+            <div class="p-3.5 bg-milk-100 rounded-xl border border-milk-200 grid grid-cols-3 gap-2.5">
+                <div>
+                    <label class="text-xs font-bold text-milk-700 block mb-1">EC ปกติ</label>
+                    <input type="number" step="0.01" id="newCowEC" value="5.10" required class="w-full px-2 py-1.5 rounded-lg border border-milk-300 font-mono font-bold">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-milk-700 block mb-1">pH ปกติ</label>
+                    <input type="number" step="0.01" id="newCowPH" value="6.65" required class="w-full px-2 py-1.5 rounded-lg border border-milk-300 font-mono font-bold">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-milk-700 block mb-1">Temp (°C)</label>
+                    <input type="number" step="0.1" id="newCowTemp" value="38.4" required class="w-full px-2 py-1.5 rounded-lg border border-milk-300 font-mono font-bold">
+                </div>
+            </div>
+            <div class="flex justify-end space-x-2 pt-2 border-t border-milk-200">
+                <button type="button" onclick="closeAddCowModal()" class="px-4 py-2.5 bg-milk-200 text-milk-800 rounded-xl font-bold">ยกเลิก</button>
+                <button type="submit" class="px-5 py-2.5 bg-farm-green hover:bg-emerald-700 text-white rounded-xl font-bold shadow">บันทึกแม่วัว</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: EMERGENCY AUTO-CUTOFF ALERT -->
+<div id="emergencyCutoffModal" class="fixed inset-0 bg-rose-950/75 backdrop-blur-md z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-xl w-full border-4 border-rose-500 overflow-hidden pulse-red">
+        <div class="bg-rose-600 text-white p-5 flex items-center space-x-4">
+            <div class="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center text-3xl shrink-0">
+                <i class="fa-solid fa-triangle-exclamation text-yellow-300"></i>
+            </div>
+            <div>
+                <h3 class="font-extrabold text-2xl">หยุดรีดนมอัตโนมัติ!</h3>
+                <p class="text-sm text-rose-100">ตรวจพบค่า EC เกินเกณฑ์มาตรฐาน ระบบตัดการรีดทันที</p>
+            </div>
+        </div>
+
+        <div class="p-6 space-y-4 text-sm">
+            <div class="p-4 bg-rose-50 rounded-2xl border border-rose-200 space-y-3">
+                <div class="flex justify-between items-center border-b border-rose-200 pb-2">
+                    <span class="font-bold text-milk-700">แม่วัว:</span>
+                    <span class="font-extrabold text-rose-700 text-lg" id="cutoffCowInfo">#104 - แม่พิกุล</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-white p-3 rounded-xl border border-rose-200">
+                        <span class="text-xs text-milk-600 font-bold block">ค่า EC ที่วัดได้</span>
+                        <span class="font-mono font-extrabold text-rose-600 text-lg" id="cutoffECVal">6.85 mS/cm</span>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-rose-200">
+                        <span class="text-xs text-milk-600 font-bold block">Baseline ปกติ</span>
+                        <span class="font-mono font-bold text-milk-900 text-lg" id="cutoffBaselineEC">5.15 mS/cm</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-white p-2.5 rounded-xl border border-rose-200">
+                        <span class="text-xs text-milk-600 font-bold block">pH</span>
+                        <span class="font-mono font-bold text-purple-700 text-base" id="cutoffPHVal">6.82 pH</span>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-rose-200">
+                        <span class="text-xs text-milk-600 font-bold block">Temp</span>
+                        <span class="font-mono font-bold text-rose-700 text-base" id="cutoffTempVal">39.2 °C</span>
+                    </div>
+                </div>
+            </div>
+            <ul class="space-y-1.5 text-sm font-bold text-rose-700 pl-1">
+                <li><i class="fa-solid fa-circle-check mr-2"></i>ปิดวาล์วปั๊มสูญญากาศเรียบร้อยแล้ว</li>
+                <li><i class="fa-solid fa-circle-check mr-2"></i>สลับท่อน้ำนมไปยังท่อนมทิ้ง ป้องกันถังรวมเสีย</li>
+            </ul>
+        </div>
+
+        <div class="p-4 bg-milk-100 border-t border-milk-300 flex justify-end">
+            <button onclick="closeEmergencyModal()" class="w-full sm:w-auto px-6 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-base rounded-2xl shadow-lg">
+                รับทราบและแยกแม่วัว
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 3: CALIBRATE BASELINE -->
+<div id="calibrateModal" class="fixed inset-0 bg-milk-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-5 border border-milk-300">
+        <div class="flex justify-between items-center border-b border-milk-200 pb-3">
+            <h3 class="font-bold text-milk-900 text-lg"><i class="fa-solid fa-sliders mr-2"></i>ตั้งค่า Baseline รายตัว</h3>
+            <button onclick="closeCalibrateModal()" class="text-milk-400 hover:text-milk-700 text-xl"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div class="space-y-4 text-sm">
+            <div>
+                <label class="font-bold text-milk-900 block mb-1">เลือกแม่วัว</label>
+                <select id="modalCowSelect" onchange="loadCowBaselineToModal()" class="w-full font-bold bg-milk-50 border border-milk-300 rounded-xl p-2.5"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="font-bold text-milk-800 block mb-1">Baseline EC</label>
+                    <input type="number" step="0.01" id="inputBaselineEC" class="w-full px-3 py-2 rounded-xl border border-milk-300 font-mono font-bold">
+                </div>
+                <div>
+                    <label class="font-bold text-milk-800 block mb-1">ค่า SD</label>
+                    <input type="number" step="0.01" id="inputSDEC" class="w-full px-3 py-2 rounded-xl border border-milk-300 font-mono font-bold">
+                </div>
+                <div>
+                    <label class="font-bold text-milk-800 block mb-1">Baseline pH</label>
+                    <input type="number" step="0.01" id="inputBaselinePH" class="w-full px-3 py-2 rounded-xl border border-milk-300 font-mono font-bold">
+                </div>
+                <div>
+                    <label class="font-bold text-milk-800 block mb-1">Baseline Temp (°C)</label>
+                    <input type="number" step="0.1" id="inputBaselineTemp" class="w-full px-3 py-2 rounded-xl border border-milk-300 font-mono font-bold">
+                </div>
+            </div>
+        </div>
+
+        <div class="flex justify-end space-x-2 pt-2 border-t border-milk-200">
+            <button onclick="closeCalibrateModal()" class="px-4 py-2.5 bg-milk-200 text-milk-800 rounded-xl font-bold">ยกเลิก</button>
+            <button onclick="saveIndividualBaseline()" class="px-5 py-2.5 bg-milk-800 hover:bg-milk-900 text-white rounded-xl font-bold">บันทึกเกณฑ์</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Notification -->
+<div id="toastNotification" class="fixed bottom-5 right-5 z-50 transform translate-y-28 opacity-0 transition-all duration-300 max-w-sm w-full bg-milk-900 text-white p-4 rounded-2xl shadow-2xl flex items-start space-x-3 border border-milk-700">
+    <div id="toastIcon" class="text-xl text-emerald-400 mt-0.5"><i class="fa-solid fa-circle-check"></i></div>
+    <div class="flex-1 text-sm">
+        <h4 id="toastTitle" class="font-bold text-milk-50">สำเร็จ</h4>
+        <p id="toastMessage" class="text-milk-300 text-xs mt-0.5">บันทึกเรียบร้อย</p>
+    </div>
+</div>
+
+<script>
+    let cowsData = [];
+    let currentPage = 1;
+    const pageSize = 12;
+    let selectedCowId = "104";
+    let currentHistoryRange = "7d";
+    let currentGridFilter = "all";
+    let milkingActive = false;
+    let milkingInterval = null;
+    let milkingProgress = 0;
+
+    let cowHistoryChart = null;
+    let realtimeECChart = null;
+    let realtimePHChart = null;
+    let realtimeTempChart = null;
+
+    function initCowsData() {
+        const names = ["พิกุล", "มะลิ", "ขวัญใจ", "สร้อยทอง", "บุญมี", "แก้วตา", "ดาวรุ่ง", "เพชรแท้", "จำปา", "กุหลาบ", "ชบา", "ดวงดี", "นวลจันทร์", "สมศรี", "อำพัน"];
+        const fallbackImg = "https://placehold.co/300x200/F5EFE6/4A3E3D?text=Dairy+Cow";
+        const images = [
+            "https://images.unsplash.com/photo-1546445317-29f4545f9d52?auto=format&fit=crop&w=300&q=80",
+            "https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=300&q=80",
+            "https://images.unsplash.com/photo-1570042225831-d98fa7577f1e?auto=format&fit=crop&w=300&q=80",
+            "https://images.unsplash.com/photo-1527153857715-3908f2bae5e8?auto=format&fit=crop&w=300&q=80"
+        ];
+
+        cowsData = [];
+        for (let i = 101; i <= 200; i++) {
+            const isAlert = (i === 104 || i === 112 || i === 128 || i === 155 || i === 189);
+            const baseEC = 5.0 + (Math.random() * 0.3);
+            const ecVal = isAlert ? baseEC + 1.3 + (Math.random() * 0.35) : baseEC + ((Math.random() - 0.5) * 0.14);
+
+            cowsData.push({
+                id: i.toString(),
+                name: `แม่${names[(i - 101) % names.length]}`,
+                rfid: `RF-88${i}`,
+                breed: "โฮลสไตน์ฟรีเชียน",
+                age: (3 + (i % 4) * 0.5).toFixed(1) + " ปี",
+                ec: parseFloat(ecVal.toFixed(2)),
+                baselineEC: parseFloat(baseEC.toFixed(2)),
+                sd: 0.15,
+                ph: isAlert ? 6.82 : parseFloat((6.65 + (Math.random() - 0.5) * 0.06).toFixed(2)),
+                temp: isAlert ? 39.2 : parseFloat((38.4 + (Math.random() - 0.5) * 0.2).toFixed(1)),
+                yield: isAlert ? 13.8 : parseFloat((16.5 + (Math.random() - 0.5) * 2.0).toFixed(1)),
+                targetYield: 16.5,
+                cmt: isAlert ? "Trace (+)" : "Negative (-)",
+                image: images[i % images.length] || fallbackImg
+            });
+        }
+    }
+
+    function updateSummaryStats() {
+        const total = cowsData.length;
+        const alertCount = cowsData.filter(c => ((c.ec - c.baselineEC) / c.sd) >= 1.5).length;
+        const normalCount = total - alertCount;
+        const totalMilk = cowsData.reduce((sum, c) => sum + c.yield, 0);
+
+        document.getElementById("headerCowCountBadge").innerText = `${total} ตัว`;
+        document.getElementById("alertBadgeCount").innerText = `${alertCount} เตือน`;
+        document.getElementById("filterAlertCount").innerText = alertCount;
+        document.getElementById("statTotalCows").innerHTML = `${total} <span class="text-base font-medium text-milk-600">ตัว</span>`;
+        document.getElementById("statNormalCount").innerHTML = `${normalCount} <span class="text-base font-medium text-milk-600">ตัว</span>`;
+        document.getElementById("statRiskCount").innerHTML = `${alertCount} <span class="text-base font-medium text-rose-500">ตัว</span>`;
+        document.getElementById("statTotalMilk").innerHTML = `${Math.round(totalMilk).toLocaleString()} <span class="text-base font-medium text-milk-600">กก.</span>`;
+        document.getElementById("queueTotalCount").innerText = total;
+    }
+
+    function switchTab(tabId) {
+        ['overview', 'live', 'ai'].forEach(t => {
+            document.getElementById(`tabContent-${t}`).classList.toggle('hidden', t !== tabId);
+            document.getElementById(`tabBtn-${t}`).classList.toggle('active', t === tabId);
+        });
+
+        setTimeout(() => {
+            if (tabId === 'overview' && cowHistoryChart) cowHistoryChart.resize();
+            if (tabId === 'live') {
+                if (realtimeECChart) realtimeECChart.resize();
+                if (realtimePHChart) realtimePHChart.resize();
+                if (realtimeTempChart) realtimeTempChart.resize();
+            }
+        }, 80);
+    }
+
+    function setGridFilter(filter) {
+        currentGridFilter = filter;
+        ['all', 'alert', 'normal'].forEach(f => {
+            const btn = document.getElementById(`filterBtn-${f}`);
+            if (f === filter) {
+                btn.className = f === 'alert'
+                    ? "px-3.5 py-2 rounded-lg bg-rose-600 text-white shadow-sm"
+                    : "px-3.5 py-2 rounded-lg bg-milk-800 text-white shadow-sm";
+            } else {
+                btn.className = f === 'alert'
+                    ? "px-3.5 py-2 rounded-lg hover:bg-white text-rose-700"
+                    : "px-3.5 py-2 rounded-lg hover:bg-white text-milk-800";
+            }
+        });
+        filterCowGrid();
+    }
+
+    function filterCowGrid() {
+        const query = document.getElementById("searchCow").value.toLowerCase().trim();
+        let filtered = cowsData.filter(c =>
+            c.id.toLowerCase().includes(query) ||
+            c.name.toLowerCase().includes(query) ||
+            c.rfid.toLowerCase().includes(query)
+        );
+        if (currentGridFilter === 'alert') {
+            filtered = filtered.filter(c => ((c.ec - c.baselineEC) / c.sd) >= 1.5);
+        } else if (currentGridFilter === 'normal') {
+            filtered = filtered.filter(c => ((c.ec - c.baselineEC) / c.sd) < 1.5);
+        }
+        renderCowGrid(1, filtered);
+    }
+
+    function renderCowGrid(page, dataToRender = cowsData) {
+        currentPage = page;
+        const container = document.getElementById("cowGridContainer");
+        container.innerHTML = "";
+
+        const start = (page - 1) * pageSize;
+        const end = Math.min(start + pageSize, dataToRender.length);
+        const pageItems = dataToRender.slice(start, end);
+
+        document.getElementById("pageStartNum").innerText = dataToRender.length === 0 ? 0 : start + 1;
+        document.getElementById("pageEndNum").innerText = end;
+        document.getElementById("pageTotalNum").innerText = dataToRender.length;
+
+        pageItems.forEach(cow => {
+            const devSD = ((cow.ec - cow.baselineEC) / cow.sd).toFixed(2);
+            const isAlert = parseFloat(devSD) >= 1.5;
+
+            const card = document.createElement("div");
+            card.onclick = () => inspectCow(cow.id);
+            card.className = `cursor-pointer rounded-2xl p-3 border-2 transition-all hover:-translate-y-1 hover:shadow-md flex flex-col justify-between ${
+                isAlert ? 'border-rose-300 bg-rose-50/40' : 'border-milk-300 bg-white hover:border-milk-600'
+            }`;
+
+            card.innerHTML = `
+                <div class="relative w-full h-28 rounded-xl overflow-hidden mb-2 bg-milk-100 border border-milk-200">
+                    <img src="${cow.image}" onerror="this.src='https://placehold.co/300x200/F5EFE6/4A3E3D?text=Cow'" alt="${cow.name}" class="w-full h-full object-cover">
+                    <span class="absolute top-1.5 left-1.5 bg-milk-900/85 text-white text-xs font-bold px-2 py-0.5 rounded-md font-mono">#${cow.id}</span>
+                    <span class="absolute top-1.5 right-1.5 ${isAlert ? 'bg-rose-600 pulse-red' : 'bg-farm-green'} text-white text-[11px] font-bold px-2 py-0.5 rounded-md">
+                        ${isAlert ? 'เฝ้าระวัง' : 'ปกติ'}
+                    </span>
+                </div>
+                <div>
+                    <h4 class="font-bold text-milk-900 text-base truncate">${cow.name}</h4>
+                    <div class="mt-1.5 pt-1.5 border-t border-milk-200 flex justify-between items-center text-sm">
+                        <span class="text-milk-600">EC:</span>
+                        <span class="font-mono font-bold ${isAlert ? 'text-rose-600' : 'text-milk-900'}">${cow.ec.toFixed(2)}</span>
+                    </div>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+
+        renderPaginationControls(Math.ceil(dataToRender.length / pageSize), dataToRender);
+    }
+
+    function renderPaginationControls(totalPages, dataToRender) {
+        const container = document.getElementById("paginationButtons");
+        container.innerHTML = "";
+
+        const prevBtn = document.createElement("button");
+        prevBtn.disabled = currentPage === 1;
+        prevBtn.className = `px-3 py-1.5 rounded-lg border text-sm font-bold ${currentPage === 1 ? 'bg-milk-100 text-milk-400 border-milk-200' : 'bg-white text-milk-800 border-milk-300 hover:bg-milk-200'}`;
+        prevBtn.innerText = "ก่อนหน้า";
+        prevBtn.onclick = () => renderCowGrid(currentPage - 1, dataToRender);
+        container.appendChild(prevBtn);
+
+        const maxButtons = Math.min(totalPages, 5);
+        for (let i = 1; i <= maxButtons; i++) {
+            const btn = document.createElement("button");
+            btn.className = `px-3 py-1.5 rounded-lg border text-sm font-bold ${currentPage === i ? 'bg-milk-800 text-white border-milk-800' : 'bg-white text-milk-800 border-milk-300 hover:bg-milk-200'}`;
+            btn.innerText = i;
+            btn.onclick = () => renderCowGrid(i, dataToRender);
+            container.appendChild(btn);
+        }
+
+        const nextBtn = document.createElement("button");
+        nextBtn.disabled = currentPage >= totalPages;
+        nextBtn.className = `px-3 py-1.5 rounded-lg border text-sm font-bold ${currentPage >= totalPages ? 'bg-milk-100 text-milk-400 border-milk-200' : 'bg-white text-milk-800 border-milk-300 hover:bg-milk-200'}`;
+        nextBtn.innerText = "ถัดไป";
+        nextBtn.onclick = () => renderCowGrid(currentPage + 1, dataToRender);
+        container.appendChild(nextBtn);
+    }
+
+    function inspectCow(cowId) {
+        selectedCowId = cowId;
+        const cow = cowsData.find(c => c.id === cowId) || cowsData[0];
+
+        document.getElementById("selectedCowName").innerText = `#${cow.id} - ${cow.name}`;
+        document.getElementById("selectedCowImage").src = cow.image;
+        document.getElementById("selectedCowMeta").innerText = `RFID: ${cow.rfid} | ${cow.breed} | อายุ ${cow.age}`;
+        document.getElementById("selectedCowBaselineEC").innerText = `${cow.baselineEC.toFixed(2)} mS/cm`;
+        document.getElementById("selectedCowPHTemp").innerText = `${cow.ph.toFixed(2)} / ${cow.temp.toFixed(1)}°C`;
+        document.getElementById("cowCMT").innerText = cow.cmt;
+        document.getElementById("cowAvgYield").innerText = `${cow.yield} กก.`;
+
+        const devSD = ((cow.ec - cow.baselineEC) / cow.sd).toFixed(2);
+        const badge = document.getElementById("selectedCowBadge");
+        if (parseFloat(devSD) >= 1.5) {
+            badge.className = "px-3 py-1 rounded-full text-sm font-bold bg-rose-100 text-rose-700 border border-rose-300";
+            badge.innerText = `🔴 เฝ้าระวัง (+${devSD} SD)`;
+        } else {
+            badge.className = "px-3 py-1 rounded-full text-sm font-bold bg-emerald-100 text-emerald-700 border border-emerald-300";
+            badge.innerText = `🟢 ปกติ (+${devSD} SD)`;
+        }
+
+        document.getElementById("cowGridSection").classList.add("hidden");
+        const panel = document.getElementById("cowInspectorPanel");
+        panel.classList.remove("hidden");
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        updateIndividualChart(cow);
+        setTimeout(() => { if (cowHistoryChart) cowHistoryChart.resize(); }, 60);
+    }
+
+    function backToCowGrid() {
+        document.getElementById("cowInspectorPanel").classList.add("hidden");
+        const grid = document.getElementById("cowGridSection");
+        grid.classList.remove("hidden");
+        grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function goToLiveWithCow(cowId) {
+        document.getElementById("cowSelect").value = cowId;
+        onLiveCowSelect(cowId);
+        switchTab('live');
+    }
+
+    function setHistoryRange(range) {
+        currentHistoryRange = range;
+        ['7d', '30d', '90d', '365d'].forEach(r => {
+            const btn = document.getElementById(`rangeBtn-${r}`);
+            btn.className = r === range
+                ? "px-3.5 py-1.5 rounded-lg bg-white text-milk-900 shadow-sm"
+                : "px-3.5 py-1.5 rounded-lg hover:bg-white text-milk-700";
+        });
+        const cow = cowsData.find(c => c.id === selectedCowId) || cowsData[0];
+        updateIndividualChart(cow);
+    }
+
+    function initCharts() {
+        const ctxHist = document.getElementById('cowHistoryChart').getContext('2d');
+        cowHistoryChart = new Chart(ctxHist, {
+            type: 'line',
+            data: { labels: [], datasets: [] },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        const makeRT = (label, color) => ({
+            type: 'line',
+            data: { labels: [], datasets: [{ label, data: [], borderColor: color, backgroundColor: `${color}22`, fill: true, tension: 0.3 }] },
+            options: { responsive: true, maintainAspectRatio: false, animation: false, scales: { x: { display: false } } }
+        });
+
+        realtimeECChart = new Chart(document.getElementById('realtimeECChart').getContext('2d'), makeRT('EC (mS/cm)', '#D97706'));
+        realtimePHChart = new Chart(document.getElementById('realtimePHChart').getContext('2d'), makeRT('pH', '#9333EA'));
+        realtimeTempChart = new Chart(document.getElementById('realtimeTempChart').getContext('2d'), makeRT('Temp (°C)', '#DC2626'));
+    }
+
+    function updateIndividualChart(cow) {
+        if (!cowHistoryChart) return;
+        const points = currentHistoryRange === '7d' ? 7 : currentHistoryRange === '30d' ? 30 : currentHistoryRange === '90d' ? 30 : 24;
+        const labels = Array.from({ length: points }, (_, i) => currentHistoryRange === '365d' ? `งวด ${i + 1}` : `วันที่ ${i + 1}`);
+        const upper = parseFloat((cow.baselineEC + (1.5 * cow.sd)).toFixed(2));
+        const ecData = labels.map((_, i) => i === points - 1 ? cow.ec : parseFloat((cow.baselineEC + (Math.random() - 0.5) * 0.14).toFixed(2)));
+
+        cowHistoryChart.data = {
+            labels,
+            datasets: [
+                { label: 'ค่า EC วัดได้', data: ecData, borderColor: '#4A3E3D', backgroundColor: 'rgba(74, 62, 61, 0.1)', fill: true, tension: 0.25 },
+                { label: 'Baseline ปกติ', data: Array(points).fill(cow.baselineEC), borderColor: '#3A7D44', borderDash: [5, 5], fill: false, pointRadius: 0 },
+                { label: 'เกณฑ์เตือน (+1.5 SD)', data: Array(points).fill(upper), borderColor: '#DC2626', borderDash: [3, 3], fill: false, pointRadius: 0 }
+            ]
+        };
+        cowHistoryChart.update();
+    }
+
+    function populateCowDropdowns() {
+        const liveSelect = document.getElementById("cowSelect");
+        const modalSelect = document.getElementById("modalCowSelect");
+        liveSelect.innerHTML = "";
+        modalSelect.innerHTML = "";
+
+        cowsData.forEach(c => {
+            const devSD = ((c.ec - c.baselineEC) / c.sd).toFixed(2);
+            const tag = parseFloat(devSD) >= 1.5 ? '🔴 เสี่ยง' : '🟢 ปกติ';
+            liveSelect.add(new Option(`#${c.id} - ${c.name} (${tag})`, c.id));
+            modalSelect.add(new Option(`#${c.id} - ${c.name}`, c.id));
+        });
+        liveSelect.value = selectedCowId;
+        onLiveCowSelect(selectedCowId);
+    }
+
+    function onLiveCowSelect(cowId) {
+        const cow = cowsData.find(c => c.id === cowId) || cowsData[0];
+        document.getElementById("rfidTagBadge").innerText = cow.rfid;
+        document.getElementById("cowLiveImage").src = cow.image;
+        document.getElementById("liveCowNameDisplay").innerText = `#${cow.id} - ${cow.name}`;
+        document.getElementById("liveCowBaselineECVal").innerText = `Baseline EC: ${cow.baselineEC.toFixed(2)} mS/cm`;
+        document.getElementById("liveCowBaselineYieldVal").innerText = `เป้าหมาย: ${cow.targetYield} กก.`;
+        document.getElementById("targetYieldText").innerText = `เป้า ${cow.targetYield} กก.`;
+    }
+
+    function scanRfidCollar() {
+        const randomCow = cowsData[Math.floor(Math.random() * cowsData.length)];
+        document.getElementById("cowSelect").value = randomCow.id;
+        onLiveCowSelect(randomCow.id);
+        showToast("สแกน RFID สำเร็จ", `พบปลอกคอ ${randomCow.rfid} (${randomCow.name})`, "success");
+    }
+
+    function toggleMilkingSimulation() {
+        if (milkingActive) stopMilkingSimulation();
+        else startMilkingSimulation();
+    }
+
+    function startMilkingSimulation() {
+        milkingActive = true;
+        milkingProgress = 0;
+        [realtimeECChart, realtimePHChart, realtimeTempChart].forEach(ch => {
+            ch.data.labels = [];
+            ch.data.datasets[0].data = [];
+            ch.update();
+        });
+
+        const cow = cowsData.find(c => c.id === document.getElementById("cowSelect").value) || cowsData[0];
+        const btn = document.getElementById("btnStartMilking");
+        btn.innerHTML = `<i class="fa-solid fa-square"></i><span>หยุดรีดนม</span>`;
+        btn.className = "w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-3.5 rounded-xl text-lg shadow-md flex items-center justify-center space-x-2";
+        document.getElementById("milkingCupOverlay").classList.remove("hidden");
+        document.getElementById("btnNextCowQueue").classList.add("hidden");
+
+        document.getElementById("trolleyAlertBox").className = "p-4 bg-emerald-50 text-emerald-900 rounded-xl border border-emerald-200 flex items-center justify-between gap-2";
+        document.getElementById("trolleyLight").className = "w-3.5 h-3.5 rounded-full bg-farm-green shrink-0";
+        document.getElementById("trolleyStatusText").innerText = "กำลังวัดค่า EC, pH, Temp แบบเรียลไทม์...";
+
+        let seconds = 0;
+        milkingInterval = setInterval(() => {
+            seconds++;
+            milkingProgress += 4;
+            document.getElementById("liveTimer").innerText = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+            document.getElementById("liveYield").innerText = Math.min(cow.yield, cow.yield * (milkingProgress / 100)).toFixed(2);
+
+            const liveECVal = (cow.ec + (Math.random() - 0.5) * 0.08).toFixed(2);
+            const livePHVal = (cow.ph + (Math.random() - 0.5) * 0.04).toFixed(2);
+            const liveTempVal = (cow.temp + (Math.random() - 0.5) * 0.12).toFixed(1);
+
+            document.getElementById("liveEC").innerText = liveECVal;
+            document.getElementById("livePH").innerText = livePHVal;
+            document.getElementById("liveTemp").innerText = liveTempVal;
+            document.getElementById("ecChartLiveVal").innerText = `${liveECVal} mS/cm`;
+            document.getElementById("phChartLiveVal").innerText = `${livePHVal} pH`;
+            document.getElementById("tempChartLiveVal").innerText = `${liveTempVal} °C`;
+
+            const devSD = ((liveECVal - cow.baselineEC) / cow.sd).toFixed(2);
+            const diffEl = document.getElementById("diffEC");
+            diffEl.innerText = `+${devSD} SD`;
+            diffEl.className = parseFloat(devSD) >= 1.5 ? "text-sm font-bold text-rose-600 block mt-1" : "text-sm font-bold text-farm-green block mt-1";
+
+            [
+                { chart: realtimeECChart, val: liveECVal },
+                { chart: realtimePHChart, val: livePHVal },
+                { chart: realtimeTempChart, val: liveTempVal }
+            ].forEach(item => {
+                item.chart.data.labels.push(`${seconds}s`);
+                item.chart.data.datasets[0].data.push(item.val);
+                if (item.chart.data.labels.length > 20) {
+                    item.chart.data.labels.shift();
+                    item.chart.data.datasets[0].data.shift();
+                }
+                item.chart.update();
+            });
+
+            if (parseFloat(devSD) >= 1.5) {
+                stopMilkingSimulation();
+                triggerEmergencyCutoff(cow, liveECVal, devSD, livePHVal, liveTempVal);
+                return;
+            }
+
+            if (milkingProgress >= 100) {
+                stopMilkingSimulation();
+                document.getElementById("trolleyStatusText").innerText = "รีดนมเสร็จสิ้น บันทึกข้อมูลเรียบร้อย";
+                document.getElementById("btnNextCowQueue").classList.remove("hidden");
+                showToast("รีดนมเสร็จสิ้น", `บันทึกข้อมูลของ #${cow.id} ${cow.name} แล้ว`, "success");
+            }
+        }, 300);
+    }
+
+    function stopMilkingSimulation() {
+        milkingActive = false;
+        clearInterval(milkingInterval);
+        const btn = document.getElementById("btnStartMilking");
+        btn.innerHTML = `<i class="fa-solid fa-play"></i><span>เริ่มรีดนม</span>`;
+        btn.className = "w-full bg-farm-green hover:bg-emerald-700 text-white font-bold py-3.5 rounded-xl text-lg shadow-md flex items-center justify-center space-x-2";
+        document.getElementById("milkingCupOverlay").classList.add("hidden");
+    }
+
+    function triggerEmergencyCutoff(cow, ec, devSD, ph, temp) {
+        document.getElementById("trolleyAlertBox").className = "p-4 bg-rose-600 text-white rounded-xl border-2 border-rose-300 flex items-center justify-between gap-2 pulse-red";
+        document.getElementById("trolleyLight").className = "w-3.5 h-3.5 rounded-full bg-yellow-300 animate-ping shrink-0";
+        document.getElementById("trolleyStatusText").innerText = `หยุดรีดอัตโนมัติ! EC เกินเกณฑ์ (+${devSD} SD)`;
+
+        document.getElementById("cutoffCowInfo").innerText = `#${cow.id} - ${cow.name} (${cow.rfid})`;
+        document.getElementById("cutoffECVal").innerText = `${ec} mS/cm (+${devSD} SD)`;
+        document.getElementById("cutoffBaselineEC").innerText = `${cow.baselineEC.toFixed(2)} mS/cm`;
+        document.getElementById("cutoffPHVal").innerText = `${ph} pH`;
+        document.getElementById("cutoffTempVal").innerText = `${temp} °C`;
+        document.getElementById("emergencyCutoffModal").classList.remove("hidden");
+        showToast("ตัดการรีดนมอัตโนมัติ!", `ตรวจพบค่า EC เกินเกณฑ์ของ #${cow.id}`, "error");
+    }
+
+    function closeEmergencyModal() { document.getElementById("emergencyCutoffModal").classList.add("hidden"); }
+
+    function advanceToNextCow() {
+        const select = document.getElementById("cowSelect");
+        select.selectedIndex = (select.selectedIndex + 1) % select.options.length;
+        onLiveCowSelect(select.value);
+        document.getElementById("btnNextCowQueue").classList.add("hidden");
+    }
+
+    function populateAlertLogs() {
+        const container = document.getElementById("alertLogList");
+        const alerts = cowsData.filter(c => ((c.ec - c.baselineEC) / c.sd) >= 1.5);
+        container.innerHTML = alerts.map(a => `
+            <div class="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-between gap-3">
+                <div class="flex items-center space-x-3">
+                    <span class="w-3 h-3 rounded-full bg-rose-600 pulse-red shrink-0"></span>
+                    <div>
+                        <span class="font-bold text-rose-900 text-base">#${a.id} ${a.name}</span>
+                        <span class="text-xs text-rose-700 block">EC ${a.ec} mS/cm (+${((a.ec - a.baselineEC) / a.sd).toFixed(2)} SD)</span>
+                    </div>
+                </div>
+                <button onclick="inspectCow('${a.id}')" class="text-sm bg-white text-rose-800 px-3.5 py-2 rounded-xl border border-rose-300 font-bold hover:bg-rose-100 shrink-0">
+                    ดูโปรไฟล์
+                </button>
+            </div>
+        `).join("");
+    }
+
+    function openAddCowModal() { document.getElementById("addCowModal").classList.remove("hidden"); }
+    function closeAddCowModal() { document.getElementById("addCowModal").classList.add("hidden"); }
+
+    function saveNewCow(e) {
+        e.preventDefault();
+        const id = document.getElementById("newCowId").value.trim();
+        const name = document.getElementById("newCowName").value.trim();
+        const rfid = document.getElementById("newCowRfid").value.trim();
+        const breed = document.getElementById("newCowBreed").value.trim() || "โฮลสไตน์ฟรีเชียน";
+        const ec = parseFloat(document.getElementById("newCowEC").value);
+        const ph = parseFloat(document.getElementById("newCowPH").value);
+        const temp = parseFloat(document.getElementById("newCowTemp").value);
+
+        cowsData.unshift({
+            id, name, rfid, breed, age: "3.0 ปี",
+            ec, baselineEC: ec, sd: 0.15, ph, temp, yield: 16.5, targetYield: 16.5,
+            cmt: "Negative (-)",
+            image: "https://images.unsplash.com/photo-1546445317-29f4545f9d52?auto=format&fit=crop&w=300&q=80"
+        });
+
+        updateSummaryStats();
+        populateCowDropdowns();
+        populateAlertLogs();
+        filterCowGrid();
+        closeAddCowModal();
+        document.getElementById("addCowForm").reset();
+        showToast("เพิ่มแม่วัวสำเร็จ", `ลงทะเบียน #${id} ${name} เข้าฝูงแล้ว`, "success");
+    }
+
+    function openCalibrateModal() { document.getElementById("calibrateModal").classList.remove("hidden"); loadCowBaselineToModal(); }
+    function closeCalibrateModal() { document.getElementById("calibrateModal").classList.add("hidden"); }
+    function openCowCalibrate(cowId) { openCalibrateModal(); document.getElementById("modalCowSelect").value = cowId; loadCowBaselineToModal(); }
+
+    function loadCowBaselineToModal() {
+        const cow = cowsData.find(c => c.id === document.getElementById("modalCowSelect").value) || cowsData[0];
+        document.getElementById("inputBaselineEC").value = cow.baselineEC;
+        document.getElementById("inputSDEC").value = cow.sd;
+        document.getElementById("inputBaselinePH").value = cow.ph;
+        document.getElementById("inputBaselineTemp").value = cow.temp;
+    }
+
+    function saveIndividualBaseline() {
+        const cowId = document.getElementById("modalCowSelect").value;
+        const cow = cowsData.find(c => c.id === cowId);
+        if (!cow) return;
+        cow.baselineEC = parseFloat(document.getElementById("inputBaselineEC").value);
+        cow.sd = parseFloat(document.getElementById("inputSDEC").value);
+        cow.ph = parseFloat(document.getElementById("inputBaselinePH").value);
+        cow.temp = parseFloat(document.getElementById("inputBaselineTemp").value);
+
+        updateSummaryStats();
+        populateAlertLogs();
+        populateCowDropdowns();
+        filterCowGrid();
+        if (!document.getElementById("cowInspectorPanel").classList.contains("hidden") && selectedCowId === cowId) {
+            inspectCow(cowId);
+        }
+        closeCalibrateModal();
+        showToast("บันทึกเกณฑ์สำเร็จ", `อัปเดต Baseline ของ #${cow.id} แล้ว`, "success");
+    }
+
+    function openDatabaseModal() {
+        showToast("สถานะฐานข้อมูล", `รองรับ ${cowsData.length} ตัว ย้อนหลัง 1 ปี (ใช้งาน ~14%)`, "info");
+    }
+
+    function exportDataCSV() {
+        let csv = "data:text/csv;charset=utf-8,CowID,Name,RFID,EC,BaselineEC,pH,Temp,Yield\n";
+        cowsData.forEach(c => { csv += `${c.id},${c.name},${c.rfid},${c.ec},${c.baselineEC},${c.ph},${c.temp},${c.yield}\n`; });
+        const link = document.createElement("a");
+        link.href = encodeURI(csv);
+        link.download = "SMMS_Herd_Summary.csv";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast("ส่งออกสำเร็จ", "ดาวน์โหลดไฟล์ CSV เรียบร้อยแล้ว", "success");
+    }
+
+    function runGeminiAnalysis() {
+        const output = document.getElementById("geminiOutput");
+        const btn = document.getElementById("btnGemini");
+        const alerts = cowsData.filter(c => ((c.ec - c.baselineEC) / c.sd) >= 1.5);
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>กำลังวิเคราะห์...</span>`;
+
+        setTimeout(() => {
+            output.innerHTML = `
+                <div class="space-y-3 text-milk-100">
+                    <h4 class="font-bold text-amber-300 text-lg"><i class="fa-solid fa-brain mr-2"></i>สรุปผลวิเคราะห์สุขภาพฝูงวัว (${cowsData.length} ตัว)</h4>
+                    <p>• <strong>วัวสุขภาพปกติ:</strong> ${cowsData.length - alerts.length} ตัว (สามารถรีดนมเข้าถังรวมได้)</p>
+                    <p>• <strong>วัวที่ต้องเฝ้าระวัง:</strong> ${alerts.length} ตัว (${alerts.map(a => `#${a.id}`).join(', ')}) แนะนำให้แยกเต้าและตรวจ CMT ยืนยัน</p>
+                    <p>• <strong>คำแนะนำ:</strong> ตรวจสอบระบบ Auto-Cutoff และความสะอาดของยางรองเต้านมหลังจบรอบรีด</p>
+                </div>
+            `;
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-brain"></i><span>เริ่มวิเคราะห์สุขภาพฝูงวัวทั้งหมด</span>`;
+        }, 900);
+    }
+
+    function showToast(title, message, type = "success") {
+        const toast = document.getElementById("toastNotification");
+        const icon = document.getElementById("toastIcon");
+        document.getElementById("toastTitle").innerText = title;
+        document.getElementById("toastMessage").innerText = message;
+        if (type === "error") {
+            icon.className = "text-xl text-rose-400 mt-0.5";
+            icon.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i>`;
+        } else if (type === "info") {
+            icon.className = "text-xl text-amber-400 mt-0.5";
+            icon.innerHTML = `<i class="fa-solid fa-circle-info"></i>`;
+        } else {
+            icon.className = "text-xl text-emerald-400 mt-0.5";
+            icon.innerHTML = `<i class="fa-solid fa-circle-check"></i>`;
+        }
+        toast.classList.remove("translate-y-28", "opacity-0");
+        setTimeout(() => toast.classList.add("translate-y-28", "opacity-0"), 3500);
+    }
+
+    window.onload = function () {
+        initCowsData();
+        updateSummaryStats();
+        initCharts();
+        populateCowDropdowns();
+        populateAlertLogs();
+        renderCowGrid(1);
+    };
+</script>
+
+</body>
+</html>
